@@ -71,7 +71,7 @@ Include `requestId` in boundary and transport log payloads when present. Never l
 
 ## 5. Per-layer behavioral testing contract
 
-Test each layer through its public interface rather than asserting internal private calls:
+Test each layer through its public interface rather than asserting internal private calls. Mirror `src/` in tests by placing backend tests (`dal`, `dto`, `service`, `route`) under `src/__tests__/api/[feature]/`, feature action and UI tests under `src/__tests__/features/[feature]/`, and shared utility tests under `src/__tests__/lib/`:
 
 | Layer | Test setup | Required assertions |
 | --- | --- | --- |

@@ -12,6 +12,6 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
-    include: ['src/__tests__/{features,lib}/**/*.{test,spec}.{ts,tsx}'],
+    include: ['src/__tests__/{api,features,lib}/**/*.{test,spec}.{ts,tsx}'],
   },
 });

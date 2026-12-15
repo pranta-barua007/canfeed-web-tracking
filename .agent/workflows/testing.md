@@ -13,7 +13,7 @@ Follow these rules when writing tests for `canfeed-web`. Our goal is maximum con
 - **Research First**: Check official Vitest, Playwright, or Next.js docs before introducing new test patterns.
 - **No Any**: Strictly avoid `any` in tests. Use proper types, typed fakes, or `vi.mocked`.
 - **Package Selection**: Evaluate security, community maintenance, bundle/CI cost, and alternatives before adding testing packages.
-- **Centralized Tests**: Keep all tests under `src/__tests__/`, mirroring `src/lib/`, `src/app/api/`, and `src/features/`.
+- **Centralized Tests**: Keep all tests under `src/__tests__/`, mirroring `src/lib/`, `src/app/api/`, and `src/features/` directly (`src/__tests__/lib/`, `src/__tests__/api/`, and `src/__tests__/features/`).
 - **The Testing Trophy**:
   - **Static**: TypeScript (`npx tsc --noEmit`) plus ESLint boundary rules (`bun run lint`).
   - **Unit**: Shared `src/lib/*` infrastructure, DAL contracts, `dto.ts` mappers, and `Service` business logic plus cache invalidation.
@@ -32,20 +32,22 @@ src/
 │   ├── dal.ts
 │   ├── dto.ts
 │   ├── service.ts
-│   └── route.ts                    # Optional (Flows 3, 6, 7)
+│   └── route.ts                            # Optional (Flows 3, 6, 7)
 ├── features/[feature-name]/
 │   ├── actions/
 │   │   ├── server-actions.ts
-│   │   └── client-actions.ts       # Optional (Flow 3)
+│   │   └── client-actions.ts               # Optional (Flow 3)
 │   └── components/
 └── __tests__/
     ├── lib/
     │   └── bff-infrastructure.test.ts
+    ├── api/[feature-name]/
+    │   ├── service.test.ts                 # DAL (stub DB/HTTP) + Service (mock DAL + spy CachePort) + DTO mappers
+    │   └── route.test.ts                   # Optional: route.ts status codes, headers, 5xx scrubbing
     └── features/[feature-name]/
-        ├── service.test.ts         # DAL (stub DB/HTTP) + Service (mock DAL + spy CachePort) + DTO mappers
-        ├── actions.test.ts         # actions/server-actions.ts validation, auth/identity, 5xx scrubbing
-        ├── route.test.ts           # Optional: route.ts status codes, headers, 5xx scrubbing
-        ├── client-actions.test.ts  # Optional: actions/client-actions.ts fetch, AbortSignal, error handling
+        ├── actions/
+        │   ├── server-actions.test.ts      # actions/server-actions.ts validation, auth/identity, 5xx scrubbing
+        │   └── client-actions.test.ts      # Optional: actions/client-actions.ts path, query params, AbortSignal
         └── components/
             └── FeatureView.test.tsx
 ```
@@ -73,7 +75,7 @@ src/
 ## 4. Tooling & Commands
 
 ### Vitest (Unit & Integration)
-- **Scope**: `src/__tests__/lib/**` and `src/__tests__/features/**`.
+- **Scope**: `src/__tests__/api/**`, `src/__tests__/features/**`, and `src/__tests__/lib/**`.
 - Run: `bun run test`
 
 ### Playwright (E2E)
@@ -83,6 +85,6 @@ src/
 ## 5. Avoid These Pitfalls
 
 - Do not test private methods directly (test public `<fnName>Cached` or public methods).
-- Do not mock the database inside `actions.test.ts` or `route.test.ts`.
+- Do not mock the database inside `server-actions.test.ts` or `route.test.ts`.
 - Do not test CSS classes or third-party UI library internals.
 - Do not over-mock when a plain constructor fake (`new FeatureService(mockDal, noopCachePort)`) keeps tests fast and direct.

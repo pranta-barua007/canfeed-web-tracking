@@ -16,6 +16,9 @@ Consult this file when naming files, schemas, types, DAL queries, service method
 | HTTP route | `src/api/[feature]/route.ts` | Optional (Flows 3, 6, and 7 only) |
 | Server actions | `src/features/[feature]/actions/server-actions.ts` | Flow 1 SSR loaders and Flow 2 internal Server Functions |
 | Client actions | `src/features/[feature]/actions/client-actions.ts` | Optional Flow 3 browser reads via `bffFetch` |
+| Backend tests | `src/__tests__/api/[feature]/{service,route}.test.ts` | Mirrors `src/api/[feature]/` (`src/app/api/[feature]/` in Next.js) |
+| Feature tests | `src/__tests__/features/[feature]/{actions,components}/*.test.{ts,tsx}` | Mirrors `src/features/[feature]/` |
+| Shared lib tests | `src/__tests__/lib/*.test.ts` | Mirrors `src/lib/` |
 
 ---
 
