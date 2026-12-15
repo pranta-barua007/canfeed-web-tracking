@@ -7,7 +7,7 @@ import { useAppStore } from "@/store";
 import { CommentMarker } from "./CommentMarker";
 import { GhostMarker } from "./GhostMarker";
 import { InteractionLayer } from "./InteractionLayer";
-import { createComment, toggleResolveComment } from "@/features/comments/actions";
+import { createCommentAction, toggleResolveCommentAction } from "@/features/comments/actions/server-actions";
 import { useElementTracking } from "../hooks/useElementTracking";
 import { getUniqueSelector } from "@/lib/selector";
 
@@ -20,7 +20,7 @@ interface CanvasOverlayProps {
 }
 
 export default function CanvasOverlay({ width, height, url, scale = 1, iframeRef }: CanvasOverlayProps) {
-    const { isCommentMode, activeCommentId, comments, addComment, toggleCommentResolve, setActiveCommentId } = useAppStore();
+    const { isCommentMode, activeCommentId, comments, addComment, replaceComment, removeComment, toggleCommentResolve, setActiveCommentId } = useAppStore();
     const activeComment = comments.find(c => c.id === activeCommentId);
 
     const stageRef = useRef<Konva.Stage>(null);
@@ -240,10 +240,12 @@ export default function CanvasOverlay({ width, height, url, scale = 1, iframeRef
                 url={url}
                 setActiveCommentId={setActiveCommentId}
                 toggleCommentResolve={toggleCommentResolve}
-                toggleResolveComment={toggleResolveComment}
+                toggleResolveComment={toggleResolveCommentAction}
                 addComment={addComment}
+                replaceComment={replaceComment}
+                removeComment={removeComment}
                 setNewMarkerPos={setNewMarkerPos}
-                createComment={createComment}
+                createComment={createCommentAction}
                 trackedPositions={trackedPositions}
             />
         </div >

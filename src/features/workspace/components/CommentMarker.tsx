@@ -1,7 +1,7 @@
 import React from "react";
 import { Circle, Group } from "react-konva";
 import Konva from "konva";
-import { type CommentType } from '@/features/comments/types';
+import { type CommentType } from '@/app/api/comments/types';
 
 interface CommentMarkerProps {
     x: number;

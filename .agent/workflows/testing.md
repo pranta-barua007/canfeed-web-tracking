@@ -1,79 +1,90 @@
 ---
-description: Rules for testing the application, focusing on business logic and modular architecture.
+description: Rules for testing the application, focusing on BFF layer boundaries, business logic, and user behavior.
 ---
 
 # Testing Rules & Workflow
 
-Follow these rules when writing tests for `canfeed-web`. Our goal is maximum confidence with minimum maintenance, focusing on **Business Logic** and **User Behavior**.
+Follow these rules when writing tests for `canfeed-web`. Our goal is maximum confidence with minimum maintenance, focusing on **Layer Contracts**, **Business Logic**, and **User Behavior**. See `src/specs/bff-architecture/security-and-ops.md` and `src/specs/bff-architecture/naming-convention.md` for the full per-layer testing and naming contracts.
 
 ## 1. Core Principles
 
-- **Analyze Duty First**: Before writing a test, understand the *responsibility* of the file. **Check for existing tests** to identify unnecessary mocks (e.g., mocking DB in a wrapper test). Only then proceed to test the crucial duty: Logic (algorithm) or Wrapper (delegation & I/O).
-- **Test Logic, Not Libs**: Do not test external libraries (e.g., shadcn/ui, Radix, Lucide). Test **our usage** and the **behavior** of our components.
-- **Research First**: Do not blindly implement test patterns. If in doubt, **search the official documentation** (Vitest/Playwright) or the web first.
-- **No Any**: Strictly avoid using `any` in tests. Use proper types or explicit mocks (e.g., `vi.mocked`).
-- **Package Selection**: When adding testing libraries or tools, evaluate:
-  - **Security**: Check for known vulnerabilities
-  - **Community**: Prefer widely-used, well-maintained packages
-  - **Maintenance**: Check last update date and issue response time
-  - **Bundle Size**: Consider impact on test execution time and CI/CD performance
-- **Centralized Tests**: All tests reside in `src/__tests__`, mirroring the structure of the `src` directory. Do not introduce new folders within existing feature or app directories.
+- **Analyze Duty First**: Before writing a test, identify the file's single responsibility. Avoid unnecessary mocks (such as mocking the database in an action test or mocking `next/cache` in a service test). Test the layer's real contract through its public interface.
+- **Test Logic, Not Libs**: Do not test external libraries (shadcn/ui, Radix, Lucide, Drizzle internals). Test our usage and behavior.
+- **Research First**: Check official Vitest, Playwright, or Next.js docs before introducing new test patterns.
+- **No Any**: Strictly avoid `any` in tests. Use proper types, typed fakes, or `vi.mocked`.
+- **Package Selection**: Evaluate security, community maintenance, bundle/CI cost, and alternatives before adding testing packages.
+- **Centralized Tests**: Keep all tests under `src/__tests__/`, mirroring `src/lib/`, `src/app/api/`, and `src/features/` directly (`src/__tests__/lib/`, `src/__tests__/api/`, and `src/__tests__/features/`).
 - **The Testing Trophy**:
-    - **Static**: TypeScript for type safety.
-    - **Unit**: Pure logic in `services.ts` and utility functions.
-    - **Integration (The Sweet Spot)**: Test Component Interactions in Vitest. This is where 80% of UI testing happens. Fast, checking "Inputs -> Output".
-    - **E2E (The Critical Path)**: Test **User Journeys** only. Do NOT test individual component states here. Test flows: "User logs in -> does X -> sees Y".
+  - **Static**: TypeScript (`npx tsc --noEmit`) plus ESLint boundary rules (`bun run lint`).
+  - **Unit**: Shared `src/lib/*` infrastructure, DAL contracts, `dto.ts` mappers, and `Service` business logic plus cache invalidation.
+  - **Integration**: Actions, Route Handlers, Client Actions, and Component interactions in Vitest.
+  - **E2E**: Critical user journeys in Playwright only.
 
 ## 2. Directory Structure
 
-Place tests in `src/__tests__`, mimicking the internal structure of `src`:
+Place tests in `src/__tests__/`, mirroring the BFF layout:
+
 ```text
 src/
-├── features/
-│   └── [feature-name]/
-│       ├── services.ts
-│       └── actions.ts
+├── lib/
+│   └── ...
+├── app/api/[feature-name]/
+│   ├── dal.ts
+│   ├── dto.ts
+│   ├── service.ts
+│   └── route.ts                            # Optional (Flows 3, 6, 7)
+├── features/[feature-name]/
+│   ├── actions/
+│   │   ├── server-actions.ts
+│   │   └── client-actions.ts               # Optional (Flow 3)
+│   └── components/
 └── __tests__/
-    └── features/
-        └── [feature-name]/
-            ├── services.test.ts    # Logic for data fetching/processing
-            └── actions.test.ts     # Server Action bridges and mutations
+    ├── lib/
+    │   └── bff-infrastructure.test.ts
+    ├── api/[feature-name]/
+    │   ├── service.test.ts                 # DAL (stub DB/HTTP) + Service (mock DAL + spy CachePort) + DTO mappers
+    │   └── route.test.ts                   # Optional: route.ts status codes, headers, 5xx scrubbing
+    └── features/[feature-name]/
+        ├── actions/
+        │   ├── server-actions.test.ts      # actions/server-actions.ts validation, auth/identity, 5xx scrubbing
+        │   └── client-actions.test.ts      # Optional: actions/client-actions.ts path, query params, AbortSignal
+        └── components/
+            └── FeatureView.test.tsx
 ```
 
 ## 3. What to Test
 
-### Data Logic (`services.ts`)
-- Test edge cases in filtering, sorting, and data transformation.
-- Mock database calls using `drizzle-kit` or equivalent mocking strategy.
-- Focus: "Given input X, does the service return correctly formatted Y?"
+### Shared Infrastructure (`src/lib/*`)
+- Test `BffError` `cause` preservation and 5xx scrubbing once.
+- Test `requireSession`, `parseDto`, `parseUpstreamDto`, `withActionBoundary`, `bffFetch` (query serialization, non-JSON 502 handling, `AbortError`, offline), `createHttpClient` (timeouts, idempotent-only retries, `x-request-id`), `runDbQuery` (Postgres codes), `tags.ts`, and `createNextjsCachePort` once.
 
-### Server Actions (`actions.ts`)
-- Test validation logic and error handling.
-- Verify that actions properly call services and handle revalidation.
-- Focus: "Does the action handle unauthorized access? Does it return the expected serializable result?"
+### DAL, DTO Mappers, and Service (`src/app/api/[feature-name]/`)
+- **DAL (`dal.ts`)**: Inject a stub DB or `HttpClient` via constructor (no `vi.mock('@/db')`) and verify queries, escaping, and `BffError` translation.
+- **DTO (`dto.ts`)**: Assert response mappers (`to*Output`) produce ISO 8601 UTC timestamps and omit private fields.
+- **Service (`service.ts`)**: Instantiate `new FeatureService(mockDal, spyCache, mockSiblingService)` with plain fakes and zero module mocking. Assert domain rules, `404`/`403` errors, partial degradation, `cache.read` tags, and post-write `cache.invalidateTags` calls (including skipping invalidation on write failure).
+
+### Entry Boundaries (`actions/server-actions.ts`, `route.ts`, `actions/client-actions.ts`)
+- **Server Actions and Routes**: Mock session and service singleton. Assert invalid DTO returns `400 VALIDATION_ERROR` without calling service, server-derived identity ignores spoofed client IDs, 4xx `BffError` passes safely, and 5xx or unknown errors scrub to `INTERNAL_FATAL`.
+- **Client Actions**: Verify path, query serialization, and `AbortSignal` forwarding through `bffFetch` without duplicating transport plumbing tests.
 
 ### Components (`components/`)
-- **Integration over Unit**: Test how a "Molecule" or "Orchestrator" works as a whole.
-- **Accessibility & Roles**: Use `getByRole`, `getByLabelText` etc. avoid `data-testid` unless necessary.
-- **No Snapshot Testing**: Avoid brittle snapshots. Assert on visible text/UI states instead.
-- Focus: "When I click 'Submit', does the 'Success' message appear?"
+- **Integration over Unit**: Test how feature orchestrators behave when actions or client-actions resolve or fail.
+- **Accessibility & Roles**: Prefer `getByRole`, `getByLabelText`, and visible text over `data-testid`.
+- **No Snapshot Testing**: Assert visible UI state instead of brittle snapshots.
 
 ## 4. Tooling & Commands
 
-### Vitest (Integration/Unit)
-- **Scope**: Components, Hooks, Utils, Actions.
-- **Rule**: If it's about "How this component behaves", test it here.
-- `npm run test`
+### Vitest (Unit & Integration)
+- **Scope**: `src/__tests__/api/**`, `src/__tests__/features/**`, and `src/__tests__/lib/**`.
+- Run: `bun run test`
 
 ### Playwright (E2E)
-- **Scope**: Full Pages, Auth Flows, Database Mutations.
-- **Rule**: If it's about "Can a user complete this task?", test it here.
-- **Anti-Pattern**: Do NOT use Playwright to test if a button is red or if a modal opens (unless it's a critical journey step).
-- `npx playwright test`
+- **Scope**: Full pages, workspace interactions, and critical database mutations.
+- Run: `bun run test:e2e`
 
 ## 5. Avoid These Pitfalls
 
-- ❌ Testing internal state or private functions.
-- ❌ Testing CSS styles or decorative elements.
-- ❌ Over-mocking: If you mock everything, you aren't testing the integration.
-- ❌ Testing ShadUI component internals (e.g., "Does the button have a rounded corner?").
+- Do not test private methods directly (test public `<fnName>Cached` or public methods).
+- Do not mock the database inside `server-actions.test.ts` or `route.test.ts`.
+- Do not test CSS classes or third-party UI library internals.
+- Do not over-mock when a plain constructor fake (`new FeatureService(mockDal, noopCachePort)`) keeps tests fast and direct.
