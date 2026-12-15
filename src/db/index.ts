@@ -1,26 +1,16 @@
-import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
-import { drizzle as drizzleVercel } from 'drizzle-orm/vercel-postgres';
-import { sql } from '@vercel/postgres';
-import { Pool } from 'pg';
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres, { type Sql } from "postgres";
 import * as schema from "./schema";
-import { DB_URL } from './config';
+import { DB_URL } from "./config";
 
 const globalForDb = globalThis as unknown as {
-    conn: Pool | undefined;
+    conn: Sql | undefined;
 };
 
-let db: ReturnType<typeof drizzlePg> | ReturnType<typeof drizzleVercel>;
+const client = globalForDb.conn ?? postgres(DB_URL!, { prepare: false });
 
-db = drizzleVercel(sql, { schema });
-
-if (process.env.NODE_ENV !== 'production') {
-    const conn = globalForDb.conn ?? new Pool({
-        connectionString: DB_URL!,
-    });
-
-    globalForDb.conn = conn;
-
-    db = drizzlePg(conn, { schema });
+if (process.env.NODE_ENV !== "production") {
+    globalForDb.conn = client;
 }
 
-export { db };
+export const db = drizzle({ client, schema });
