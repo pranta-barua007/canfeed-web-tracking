@@ -13,7 +13,7 @@ test.describe('Comments Flow', () => {
     test('should allow creating a comment on the canvas', async ({ page }) => {
         // Mock the proxy route to ensure fast and reliable loading
         // Use a broader glob to ensure we catch query params
-        await page.route('**/api/proxy/v2*', async route => {
+        await page.route('**/api/proxy/v3*', async route => {
             await route.fulfill({
                 status: 200,
                 contentType: 'text/html',
