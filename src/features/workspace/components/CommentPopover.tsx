@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CheckCircle2 } from "lucide-react";
-import { type CommentType } from '@/features/comments/types';
+import { type CommentType } from '@/app/api/comments/types';
 
 
 interface CommentPopoverProps {
