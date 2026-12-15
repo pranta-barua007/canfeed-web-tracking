@@ -20,4 +20,5 @@ export interface WorkspaceViewProps {
     height: number;
     scale: number;
     isCommentMode: boolean;
+    onNavigate?: (url: string) => void;
 }
