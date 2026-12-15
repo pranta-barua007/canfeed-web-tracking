@@ -24,13 +24,12 @@ function WorkspaceContent() {
     // UI Local State (Instant & Shallow)
     const paramDevice = searchParams.get("device") || "desktop-large";
     const paramScale = parseFloat(searchParams.get("scale") || "1.0");
-    const [device, setDevice] = useState(paramDevice);
-    const { isCommentMode, toggleCommentMode, deviceScale, setDeviceScale } = useAppStore();
-
-    // Sync UI state if URL params change externally (History back/forward or Home navigation)
-    useEffect(() => {
-        setDevice(paramDevice);
+    const [deviceOverride, setDeviceOverride] = useState<{ base: string; value: string } | null>(null);
+    const device = deviceOverride && deviceOverride.base === paramDevice ? deviceOverride.value : paramDevice;
+    const setDevice = useCallback((nextDevice: string) => {
+        setDeviceOverride({ base: paramDevice, value: nextDevice });
     }, [paramDevice]);
+    const { isCommentMode, toggleCommentMode, deviceScale, setDeviceScale } = useAppStore();
 
     useEffect(() => {
         if (paramScale !== deviceScale) setDeviceScale(paramScale);
@@ -78,7 +77,7 @@ function WorkspaceContent() {
                 }
             }
         }
-    }, [router, pathname, setDeviceScale]);
+    }, [router, pathname, setDevice, setDeviceScale]);
 
     // Handle Device Change
     const changeDevice = useCallback((newDevice: string) => {
@@ -99,17 +98,12 @@ function WorkspaceContent() {
         updateUrl({ scale: newScale.toString() });
     };
 
-    // Handle Iframe Navigation Messages
-    useEffect(() => {
-        const handleMessage = (event: MessageEvent) => {
-            if (event.data?.type === 'CANFEED_NAVIGATE' && event.data.url) {
-                // updateUrl will automatically treat this as a navigation (deep) update
-                updateUrl({ url: event.data.url });
-            }
-        };
-        window.addEventListener("message", handleMessage);
-        return () => window.removeEventListener("message", handleMessage);
-    }, [updateUrl]);
+    const handleIframeNavigate = useCallback(
+        (nextUrl: string) => {
+            updateUrl({ url: nextUrl });
+        },
+        [updateUrl]
+    );
 
     // Handle Scroll to Comment with Auto-Device Switch
     const { activeCommentId, comments } = useAppStore();
@@ -191,6 +185,7 @@ function WorkspaceContent() {
                         height={dimensions.height}
                         scale={deviceScale}
                         isCommentMode={isCommentMode}
+                        onNavigate={handleIframeNavigate}
                     />
                 </main>
             </div>
