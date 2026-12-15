@@ -8,7 +8,7 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import NextImage from "next/image";
 import { WorkspacePageItem } from "./WorkspacePageItem";
-import { type GroupedWorkspace } from "../types";
+import { type GroupedWorkspace } from "@/app/api/dashboard/types";
 
 interface WorkspaceGroupProps {
     group: GroupedWorkspace;
@@ -30,7 +30,7 @@ export function WorkspaceGroup({ group }: WorkspaceGroupProps) {
                         <div className="font-medium truncate">{group.domain}</div>
                         <div className="text-xs text-muted-foreground font-normal">
                             {group.totalComments} comments • active{" "}
-                            {formatDistanceToNow(group.lastActive)} ago
+                            {formatDistanceToNow(new Date(group.lastActiveIso))} ago
                         </div>
                     </div>
                 </div>
