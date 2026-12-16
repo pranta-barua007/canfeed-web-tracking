@@ -1,5 +1,5 @@
 import * as cheerio from "cheerio";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { rewriteCss } from "@/features/proxy/rewriters/css";
 import { rewriteHtml } from "@/features/proxy/rewriters/html";
 import {
