@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'bun:test';
 
 import { dashboardCacheTags } from '@/app/api/dashboard/cache';
 import { type DashboardDal, DashboardDbDal } from '@/app/api/dashboard/dal';

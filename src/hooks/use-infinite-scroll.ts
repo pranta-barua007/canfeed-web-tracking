@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useInView } from 'react-intersection-observer';
 
 interface UseInfiniteScrollProps<T> {
@@ -20,11 +20,13 @@ export function useInfiniteScroll<T>({
     const [hasMore, setHasMore] = useState(initialHasMore);
     const [offset, setOffset] = useState(0);
 
-    // Use refs to stabilize external callbacks without lint errors
     const fetchDataRef = useRef(fetchData);
-    fetchDataRef.current = fetchData;
     const onDataLoadedRef = useRef(onDataLoaded);
-    onDataLoadedRef.current = onDataLoaded;
+
+    useEffect(() => {
+        fetchDataRef.current = fetchData;
+        onDataLoadedRef.current = onDataLoaded;
+    });
 
     const loadMore = useCallback(async (isReset: boolean = false) => {
         if (loading || (!hasMore && !isReset)) return;

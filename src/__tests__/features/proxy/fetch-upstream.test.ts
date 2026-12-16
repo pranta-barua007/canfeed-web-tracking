@@ -1,5 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
-import { fetchUpstream, readBoundedText } from "@/features/proxy/fetch-upstream";
+import { describe, expect, it, vi } from "bun:test";
+import {
+  fetchUpstream,
+  readBoundedText,
+  type FetchFn,
+} from "@/features/proxy/fetch-upstream";
 import type { DnsLookupFn } from "@/features/proxy/security";
 
 const publicLookup: DnsLookupFn = async () => [
@@ -8,7 +12,7 @@ const publicLookup: DnsLookupFn = async () => [
 
 describe("fetchUpstream", () => {
   it("rejects disallowed HTTP methods with METHOD_NOT_ALLOWED (405)", async () => {
-    const fetchSpy = vi.fn<typeof fetch>();
+    const fetchSpy = vi.fn<FetchFn>();
 
     for (const method of ["DELETE", "PUT", "PATCH", "TRACE"]) {
       const result = await fetchUpstream({
@@ -33,7 +37,7 @@ describe("fetchUpstream", () => {
     let capturedUrl = "";
     let capturedInit: RequestInit | undefined;
 
-    const mockFetch: typeof fetch = async (input, init) => {
+    const mockFetch: FetchFn = async (input, init) => {
       capturedUrl = String(input);
       capturedInit = init;
       return new Response("chunk", { status: 206 });
@@ -71,7 +75,7 @@ describe("fetchUpstream", () => {
   it("blocks redirect hops that target loopback or private addresses", async () => {
     const calledUrls: string[] = [];
 
-    const mockFetch: typeof fetch = async (input) => {
+    const mockFetch: FetchFn = async (input) => {
       calledUrls.push(String(input));
       return new Response(null, {
         status: 302,
@@ -104,7 +108,7 @@ describe("fetchUpstream", () => {
       return [{ address: "169.254.169.254", family: 4 }];
     };
 
-    const mockFetch: typeof fetch = async (input) => {
+    const mockFetch: FetchFn = async (input) => {
       calledUrls.push(String(input));
       return new Response(null, {
         status: 302,
@@ -137,7 +141,7 @@ describe("fetchUpstream", () => {
       origin: string | null;
     }> = [];
 
-    const mockFetch: typeof fetch = async (input, init) => {
+    const mockFetch: FetchFn = async (input, init) => {
       const headers = new Headers(init?.headers);
       calls.push({
         url: String(input),
@@ -195,7 +199,7 @@ describe("fetchUpstream", () => {
     const bodies: Array<BodyInit | null | undefined> = [];
     const contentTypes: Array<string | null> = [];
 
-    const mockFetch: typeof fetch = async (_input, init) => {
+    const mockFetch: FetchFn = async (_input, init) => {
       methods.push(init?.method);
       bodies.push(init?.body);
       contentTypes.push(new Headers(init?.headers).get("content-type"));
@@ -231,7 +235,7 @@ describe("fetchUpstream", () => {
 
   it("allows up to 5 redirects and rejects redirect chains exceeding 5 with TOO_MANY_REDIRECTS (502)", async () => {
     let hop = 0;
-    const fiveHopsFetch: typeof fetch = async () => {
+    const fiveHopsFetch: FetchFn = async () => {
       hop += 1;
       if (hop <= 5) {
         return new Response(null, {
@@ -257,7 +261,7 @@ describe("fetchUpstream", () => {
     }
 
     let loopCalls = 0;
-    const loopFetch: typeof fetch = async () => {
+    const loopFetch: FetchFn = async () => {
       loopCalls += 1;
       return new Response(null, {
         status: 302,
@@ -282,7 +286,7 @@ describe("fetchUpstream", () => {
   });
 
   it("returns UPSTREAM_TIMEOUT (504) when fetch times out or aborts", async () => {
-    const slowFetch: typeof fetch = (_input, init) =>
+    const slowFetch: FetchFn = (_input, init) =>
       new Promise<Response>((_resolve, reject) => {
         init?.signal?.addEventListener("abort", () => {
           reject(init.signal?.reason ?? new DOMException("Timed out", "TimeoutError"));
@@ -306,7 +310,7 @@ describe("fetchUpstream", () => {
   });
 
   it("returns generic UPSTREAM_FAILED (502) without leaking internal error details", async () => {
-    const failingFetch: typeof fetch = async () => {
+    const failingFetch: FetchFn = async () => {
       throw new TypeError("connect ECONNREFUSED 10.20.30.40:5432");
     };
 

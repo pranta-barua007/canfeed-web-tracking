@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { vi } from 'bun:test';
 
 /**
  * Creates a reusable mock for Drizzle ORM's query builder chain.

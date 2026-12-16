@@ -1,13 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, mock, beforeEach } from 'bun:test';
 import { z } from 'zod';
 
-const { mockRevalidateTag, mockRevalidatePath, mockUnstableCache } = vi.hoisted(() => ({
-  mockRevalidateTag: vi.fn(),
-  mockRevalidatePath: vi.fn(),
-  mockUnstableCache: vi.fn((fn: () => Promise<unknown>) => fn),
-}));
+const mockRevalidateTag = vi.fn();
+const mockRevalidatePath = vi.fn();
+const mockUnstableCache = vi.fn((fn: () => Promise<unknown>) => fn);
 
-vi.mock('next/cache', () => ({
+mock.module('next/cache', () => ({
   revalidateTag: mockRevalidateTag,
   revalidatePath: mockRevalidatePath,
   unstable_cache: mockUnstableCache,
@@ -16,10 +14,11 @@ vi.mock('next/cache', () => ({
 import { parseDto, parseUpstreamDto, requireSession, withActionBoundary } from '@/lib/api/boundary';
 import { bffFetch } from '@/lib/api/client-fetch';
 import { BffError, GENERIC_INTERNAL_ERROR } from '@/lib/api/errors';
-import { createNextjsCachePort } from '@/lib/cache/nextjs-adapter';
 import { globalTag, recordTag, scopeTag } from '@/lib/cache/tags';
 import { runDbQuery } from '@/lib/db/query';
-import { createHttpClient } from '@/lib/http/client';
+import { createHttpClient, type FetchLike } from '@/lib/http/client';
+
+const { createNextjsCachePort } = await import('@/lib/cache/nextjs-adapter');
 
 describe('BffError', () => {
   it('preserves cause while scrubbing 5xx payloads', () => {
@@ -141,7 +140,7 @@ describe('createHttpClient', () => {
 
   it('retries transient 503 on GET when configured and forwards x-request-id', async () => {
     const fetchImpl = vi
-      .fn<typeof fetch>()
+      .fn<FetchLike>()
       .mockResolvedValueOnce(new Response('busy', { status: 503 }))
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ ok: true }), {
@@ -167,7 +166,7 @@ describe('createHttpClient', () => {
 
   it('never retries POST without an idempotencyKey', async () => {
     const fetchImpl = vi
-      .fn<typeof fetch>()
+      .fn<FetchLike>()
       .mockResolvedValue(new Response(JSON.stringify({ message: 'unavailable' }), { status: 503 }));
 
     const client = createHttpClient({
@@ -232,8 +231,8 @@ describe('runDbQuery', () => {
 
 describe('cache tags registry', () => {
   it('builds deterministic tags and hashes URL scopes under 256 characters', () => {
-    expect(globalTag('dashboard')).toBe('global:dashboard');
-    expect(recordTag('comments', 'abc-123')).toBe('id:abc-123:comments');
+    expect(String(globalTag('dashboard'))).toBe('global:dashboard');
+    expect(String(recordTag('comments', 'abc-123'))).toBe('id:abc-123:comments');
 
     const longUrl = `https://example.com/${'a'.repeat(300)}?q=1:2`;
     const tag1 = scopeTag('comments', 'url', longUrl);

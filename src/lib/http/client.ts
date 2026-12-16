@@ -25,11 +25,16 @@ function backoffMs(attempt: number): number {
   return base + Math.floor(Math.random() * 100);
 }
 
+export type FetchLike = (
+  input: string | URL | Request,
+  init?: RequestInit,
+) => Promise<Response>;
+
 export function createHttpClient(config: {
   baseUrl: string;
   defaultTimeoutMs?: number;
   getRequestId?: () => string | undefined;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: FetchLike;
   delayImpl?: (ms: number) => Promise<void>;
 }): HttpClient {
   const baseUrl = config.baseUrl.replace(/\/+$/, '');

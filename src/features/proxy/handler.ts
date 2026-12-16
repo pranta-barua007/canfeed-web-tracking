@@ -1,4 +1,4 @@
-import { fetchUpstream, readBoundedText } from "./fetch-upstream";
+import { fetchUpstream, readBoundedText, type FetchFn } from "./fetch-upstream";
 import { rewriteCss } from "./rewriters/css";
 import { rewriteHtml } from "./rewriters/html";
 import { buildScriptErrorFallback, rewriteJs } from "./rewriters/js";
@@ -15,7 +15,7 @@ import { isResourceClass, PROXY_V3_PATH, type ResourceClass } from "./types";
 
 export type ProxyHandlerDeps = {
   lookupFn?: DnsLookupFn;
-  fetchFn?: typeof fetch;
+  fetchFn?: FetchFn;
   timeoutMs?: number;
   maxRewriteBytes?: number;
   disableRateLimit?: boolean;
