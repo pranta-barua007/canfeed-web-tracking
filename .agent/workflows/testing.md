@@ -82,7 +82,7 @@ src/
 
 ### Playwright (E2E)
 - **Scope**: Full pages, workspace interactions, async Server Components, and critical database mutations (`src/__tests__/e2e/**`).
-- **CI**: Runs in `.github/workflows/ci.yml` against a production Next.js build (`bun run build` + `bun run start`) with PostgreSQL and uploads `playwright-report/`.
+- **CI**: `.github/workflows/ci.yml` runs `quality` (migrations check, typecheck, lint, Bun tests) and `build` in parallel, then `e2e` applies committed Drizzle migrations (`bun run db:mig`) to an ephemeral PostgreSQL service, boots the built `.next` artifact, runs Playwright, and uploads `playwright-report/`.
 - Run: `bun run test:e2e`
 
 ## 5. Avoid These Pitfalls
