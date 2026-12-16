@@ -1,13 +1,19 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import CommentsSidebar from '../../../../features/comments/components/CommentsSidebar';
-import { useAppStore, type AppState } from '@/store';
-import { useSearchParams, type ReadonlyURLSearchParams } from 'next/navigation';
-import * as clientActions from '../../../../features/comments/actions/client-actions';
+import { describe, it, expect, beforeEach, afterEach, vi, mock } from 'bun:test';
+import type { AppState } from '@/store';
 
-vi.mock('@/store');
-vi.mock('next/navigation');
-vi.mock('react-intersection-observer', () => ({
+const mockUseAppStore = vi.fn();
+const mockUseSearchParams = vi.fn();
+
+mock.module('@/store', () => ({
+  useAppStore: mockUseAppStore,
+}));
+
+mock.module('next/navigation', () => ({
+  useSearchParams: mockUseSearchParams,
+}));
+
+mock.module('react-intersection-observer', () => ({
   useInView: () => ({
     ref: vi.fn(),
     inView: true,
@@ -15,16 +21,15 @@ vi.mock('react-intersection-observer', () => ({
   }),
 }));
 
-vi.mock('../../../../features/comments/actions/server-actions');
-vi.mock('../../../../features/comments/actions/client-actions');
-
-vi.mock('../../../../features/comments/components/SearchInput', () => ({
+mock.module('@/features/comments/components/SearchInput', () => ({
   SearchInput: () => <div data-testid="search-input" />,
 }));
-vi.mock('../../../../features/comments/components/FilterMenu', () => ({
+
+mock.module('@/features/comments/components/FilterMenu', () => ({
   FilterMenu: () => <div data-testid="filter-menu" />,
 }));
-vi.mock('../../../../features/comments/components/CommentTabs', () => ({
+
+mock.module('@/features/comments/components/CommentTabs', () => ({
   CommentTabs: ({ onTabChange }: { showResolved: boolean; onTabChange: (v: boolean) => void }) => (
     <div data-testid="comment-tabs">
       <button onClick={() => onTabChange(false)}>Active</button>
@@ -33,9 +38,9 @@ vi.mock('../../../../features/comments/components/CommentTabs', () => ({
   ),
 }));
 
-const mockedUseAppStore = vi.mocked(useAppStore);
-const mockedUseSearchParams = vi.mocked(useSearchParams);
-const mockedFetchComments = vi.mocked(clientActions.fetchCommentsAction);
+const { default: CommentsSidebar } = await import(
+  '@/features/comments/components/CommentsSidebar'
+);
 
 describe('CommentsSidebar', () => {
   const mockStore: Partial<AppState> = {
@@ -49,11 +54,20 @@ describe('CommentsSidebar', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockedUseAppStore.mockReturnValue(mockStore as AppState);
-    mockedUseSearchParams.mockReturnValue({
+    mockUseAppStore.mockReturnValue(mockStore as AppState);
+    mockUseSearchParams.mockReturnValue({
       get: vi.fn().mockReturnValue(null),
-    } as unknown as ReadonlyURLSearchParams);
-    mockedFetchComments.mockResolvedValue({ success: true, data: [] });
+    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('renders correctly with no comments', async () => {
@@ -64,7 +78,7 @@ describe('CommentsSidebar', () => {
   });
 
   it('renders comments when they exist', async () => {
-    mockedUseAppStore.mockReturnValue({
+    mockUseAppStore.mockReturnValue({
       ...mockStore,
       comments: [
         {
