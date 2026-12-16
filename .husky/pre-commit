@@ -1,1 +1,2 @@
-npx lint-staged
+bunx lint-staged
+bun test --changed --isolate --pass-with-no-tests
