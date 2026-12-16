@@ -13,7 +13,7 @@
     "db:push": "drizzle-kit push",
     "test": "bun test --isolate",
     "test:watch": "bun test --watch --isolate",
-    "test:e2e": "playwright test",
+    "test:e2e": "bun --bun playwright test",
     "prepare": "husky"
   },
   "dependencies": {
@@ -52,7 +52,7 @@
     "zustand": "^5.0.9"
   },
   "devDependencies": {
-    "@playwright/test": "^1.57.0",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
