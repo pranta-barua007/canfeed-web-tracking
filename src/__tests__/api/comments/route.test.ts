@@ -1,32 +1,24 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { NextRequest } from 'next/server';
+import { describe, it, expect, vi, mock, beforeEach, afterEach } from 'bun:test';
+import * as nextServer from 'next/server';
 
+import { commentsService } from '@/app/api/comments/service';
 import { BffError, GENERIC_INTERNAL_ERROR } from '@/lib/api/errors';
 
-const { mockListComments } = vi.hoisted(() => ({
-  mockListComments: vi.fn(),
+mock.module('next/server', () => ({
+  ...nextServer,
+  connection: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('next/server', async () => {
-  const actual = await vi.importActual<typeof import('next/server')>('next/server');
-  return {
-    ...actual,
-    connection: vi.fn().mockResolvedValue(undefined),
-  };
-});
-
-vi.mock('@/app/api/comments/service', () => ({
-  commentsService: {
-    listCommentsCached: mockListComments,
-  },
-}));
-
-import { GET } from '@/app/api/comments/route';
+const { GET } = await import('@/app/api/comments/route');
+const { NextRequest } = nextServer;
 
 describe('GET /api/comments route', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('returns 200 ApiResponse with Cache-Control and x-request-id on valid query', async () => {
@@ -41,7 +33,7 @@ describe('GET /api/comments route', () => {
         createdAt: '2026-02-01T10:00:00.000Z',
       },
     ];
-    mockListComments.mockResolvedValue(items);
+    const listSpy = vi.spyOn(commentsService, 'listCommentsCached').mockResolvedValue(items);
 
     const req = new NextRequest(
       'http://localhost:3000/api/comments?url=https%3A%2F%2Fexample.com&limit=10&offset=0&device=mobile,desktop',
@@ -54,7 +46,7 @@ describe('GET /api/comments route', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(res.headers.get('x-request-id')).toBe('req-abc');
-    expect(mockListComments).toHaveBeenCalledWith(
+    expect(listSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         url: 'https://example.com',
         limit: 10,
@@ -66,6 +58,7 @@ describe('GET /api/comments route', () => {
   });
 
   it('returns 400 VALIDATION_ERROR on missing or non-http URL', async () => {
+    const listSpy = vi.spyOn(commentsService, 'listCommentsCached');
     const req = new NextRequest('http://localhost:3000/api/comments?url=javascript:alert(1)');
     const res = await GET(req);
     const body = await res.json();
@@ -73,11 +66,11 @@ describe('GET /api/comments route', () => {
     expect(res.status).toBe(400);
     expect(body.success).toBe(false);
     expect(body.error.code).toBe('VALIDATION_ERROR');
-    expect(mockListComments).not.toHaveBeenCalled();
+    expect(listSpy).not.toHaveBeenCalled();
   });
 
   it('scrubs 5xx service errors into INTERNAL_FATAL', async () => {
-    mockListComments.mockRejectedValue(
+    vi.spyOn(commentsService, 'listCommentsCached').mockRejectedValue(
       new BffError(503, 'UPSTREAM_FAILURE', 'raw internal error', {
         cause: new Error('secret db string'),
       }),
