@@ -22,13 +22,18 @@ export type UpstreamFetchResult =
       error: ProxyError;
     };
 
+export type FetchFn = (
+  input: string | URL | Request,
+  init?: RequestInit
+) => Promise<Response>;
+
 export type FetchUpstreamParams = {
   rawUrl: string | null;
   method: string;
   incomingHeaders: Headers;
   body?: ArrayBuffer | null;
   lookupFn?: DnsLookupFn;
-  fetchFn?: typeof fetch;
+  fetchFn?: FetchFn;
   timeoutMs?: number;
 };
 
