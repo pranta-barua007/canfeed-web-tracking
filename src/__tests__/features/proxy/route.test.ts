@@ -1,6 +1,7 @@
 import * as cheerio from "cheerio";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { handleProxyRequest } from "@/features/proxy/handler";
+import type { FetchFn } from "@/features/proxy/fetch-upstream";
 import {
   MAX_REWRITE_BYTES,
   resetRateLimitStore,
@@ -57,7 +58,7 @@ describe("handleProxyRequest", () => {
       "</html>",
     ].join("");
 
-    const mockFetch: typeof fetch = async () =>
+    const mockFetch: FetchFn = async () =>
       new Response(upstreamHtml, {
         status: 200,
         headers: {
@@ -125,7 +126,7 @@ describe("handleProxyRequest", () => {
   });
 
   it("preserves upstream 404 status when rewriting custom HTML error pages", async () => {
-    const mockFetch: typeof fetch = async () =>
+    const mockFetch: FetchFn = async () =>
       new Response("<html><body><h1>Not Found</h1></body></html>", {
         status: 404,
         headers: { "content-type": "text/html; charset=utf-8" },
@@ -154,7 +155,7 @@ describe("handleProxyRequest", () => {
       '.hero { background-image: url("../img/hero.png"); }',
     ].join("\n");
 
-    const mockFetch: typeof fetch = async () =>
+    const mockFetch: FetchFn = async () =>
       new Response(upstreamCss, {
         status: 200,
         headers: { "content-type": "text/css; charset=utf-8" },
@@ -191,7 +192,7 @@ describe("handleProxyRequest", () => {
   });
 
   it("rewrites relative JS module imports and returns safe fallback JS for failed scripts", async () => {
-    const jsFetch: typeof fetch = async () =>
+    const jsFetch: FetchFn = async () =>
       new Response('import { boot } from "./chunk.js"; boot();', {
         status: 200,
         headers: { "content-type": "application/javascript; charset=utf-8" },
@@ -217,7 +218,7 @@ describe("handleProxyRequest", () => {
       )}&kind=script`
     );
 
-    const missingFetch: typeof fetch = async () =>
+    const missingFetch: FetchFn = async () =>
       new Response("Not found", {
         status: 404,
         headers: { "content-type": "text/plain" },
@@ -244,7 +245,7 @@ describe("handleProxyRequest", () => {
     expect(fallbackBody).toContain("https://target.example.com/static/missing.js");
     expect(fallbackBody).toContain("status: 404");
 
-    const htmlCatchAllFetch: typeof fetch = async () =>
+    const htmlCatchAllFetch: FetchFn = async () =>
       new Response("<html><body>SPA fallback</body></html>", {
         status: 200,
         headers: { "content-type": "text/html; charset=utf-8" },
@@ -270,7 +271,7 @@ describe("handleProxyRequest", () => {
 
   it("streams binary media untouched and preserves range headers", async () => {
     const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    const mockFetch: typeof fetch = async () =>
+    const mockFetch: FetchFn = async () =>
       new Response(pngBytes, {
         status: 206,
         headers: {
@@ -309,7 +310,7 @@ describe("handleProxyRequest", () => {
     ];
 
     for (const testCase of cases) {
-      const mockFetch: typeof fetch = async () =>
+      const mockFetch: FetchFn = async () =>
         new Response(null, {
           status: testCase.upstreamStatus,
           headers: { "content-type": "text/html; charset=utf-8", etag: '"v1"' },
@@ -334,7 +335,7 @@ describe("handleProxyRequest", () => {
   });
 
   it("handles OPTIONS preflight with 204 and strict same-origin CORS", async () => {
-    const fetchSpy = vi.fn<typeof fetch>();
+    const fetchSpy = vi.fn<FetchFn>();
     const lookupSpy = vi.fn(publicLookup);
 
     const res = await handleProxyRequest(
@@ -360,7 +361,7 @@ describe("handleProxyRequest", () => {
   });
 
   it("rejects DELETE with 405 METHOD_NOT_ALLOWED", async () => {
-    const fetchSpy = vi.fn<typeof fetch>();
+    const fetchSpy = vi.fn<FetchFn>();
 
     const res = await handleProxyRequest(
       makeProxyRequest("https://target.example.com/item", { method: "DELETE" }),
@@ -381,7 +382,7 @@ describe("handleProxyRequest", () => {
   });
 
   it("blocks cloud metadata SSRF targets with 403 BLOCKED_HOST", async () => {
-    const fetchSpy = vi.fn<typeof fetch>();
+    const fetchSpy = vi.fn<FetchFn>();
 
     const res = await handleProxyRequest(
       makeProxyRequest("http://169.254.169.254/latest/meta-data/"),
@@ -400,7 +401,7 @@ describe("handleProxyRequest", () => {
   });
 
   it("enforces rate limiting and returns 429 with Retry-After when exceeded", async () => {
-    const fetchSpy = vi.fn<typeof fetch>(async () =>
+    const fetchSpy = vi.fn<FetchFn>(async () =>
       new Response('{"ok":true}', {
         status: 200,
         headers: { "content-type": "application/json" },
@@ -443,7 +444,7 @@ describe("handleProxyRequest", () => {
 
   it("forwards bounded POST bodies and rejects oversized POST payloads with 413", async () => {
     let forwardedBody = "";
-    const mockFetch: typeof fetch = async (_input, init) => {
+    const mockFetch: FetchFn = async (_input, init) => {
       if (init?.body instanceof ArrayBuffer) {
         forwardedBody = new TextDecoder().decode(init.body);
       }
@@ -470,7 +471,7 @@ describe("handleProxyRequest", () => {
     expect(okRes.status).toBe(201);
     expect(forwardedBody).toBe('{"hello":"world"}');
 
-    const fetchSpy = vi.fn<typeof fetch>();
+    const fetchSpy = vi.fn<FetchFn>();
     const tooLargeRes = await handleProxyRequest(
       makeProxyRequest("https://target.example.com/api/submit", {
         kind: "data",
