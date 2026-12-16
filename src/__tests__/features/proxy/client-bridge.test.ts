@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import {
   installClientBridge,
   type ClientBridgeConfig,
