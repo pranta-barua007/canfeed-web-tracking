@@ -23,13 +23,13 @@ test.describe('Comments Flow', () => {
 
         await page.goto('/workspace?url=https://example.com');
 
-        // 1. Enable Comment Mode using Keyboard Shortcut
-        // Ensure focus is on the page
-        await page.locator('body').click();
+        // 1. Wait for workspace hydration, focus the parent document (body center lands on #proxy-iframe), and toggle Comment Mode
+        const modeSwitch = page.getByLabel('Comment Mode');
+        await expect(modeSwitch).toBeVisible();
+        await modeSwitch.focus();
         await page.keyboard.press('Control+/');
 
         // Verify state change visually and functionally
-        const modeSwitch = page.getByLabel('Comment Mode');
         await expect(modeSwitch).toBeChecked();
 
         // CRITICAL: Verify the UI is actually ready for clicks
