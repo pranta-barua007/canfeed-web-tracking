@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'bun:test';
 
 import { fetchCommentsAction } from '@/features/comments/actions/client-actions';
 
@@ -8,8 +8,18 @@ describe('fetchCommentsAction client-action', () => {
   });
 
   it('sends GET with serialized query params and AbortSignal', async () => {
+    const sampleComment = {
+      id: '11111111-1111-4111-8111-111111111111',
+      content: 'Hi',
+      url: 'https://example.com',
+      x: 0.5,
+      y: 0.5,
+      resolved: false,
+      createdAt: '2026-02-01T10:00:00.000Z',
+    };
+
     const mockFetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ success: true, data: [{ id: '1', content: 'Hi' }] }), {
+      new Response(JSON.stringify({ success: true, data: [sampleComment] }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       }),
@@ -25,7 +35,7 @@ describe('fetchCommentsAction client-action', () => {
       '/api/comments?url=https%3A%2F%2Fexample.com&search=hi&limit=20&offset=0',
       { method: 'GET', headers: undefined, body: undefined, signal: controller.signal },
     );
-    expect(result).toEqual({ success: true, data: [{ id: '1', content: 'Hi' }] });
+    expect(result).toEqual({ success: true, data: [sampleComment] });
   });
 
   it('returns structured ApiResponse error on non-OK HTTP status without throwing', async () => {
